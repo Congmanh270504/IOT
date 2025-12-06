@@ -1,15 +1,18 @@
-// Learn about the ESP32 WiFi simulation in
-// https://docs.wokwi.com/guides/esp32-wifi
-
 #include <WiFi.h>
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
+#include <time.h>
 
 LiquidCrystal_I2C LCD = LiquidCrystal_I2C(0x27, 16, 2);
 
 #define NTP_SERVER     "pool.ntp.org"
 #define UTC_OFFSET     0
 #define UTC_OFFSET_DST 0
+
+const int LedPin = 19;
+unsigned long startTime;
+const unsigned long countdownDuration = 0.5 * 60 * 1000; // 10 phút = 600000 ms
+const int BuzzerPin = 18; // Chân kết nối buzzer
 
 void spinner() {
   static int8_t counter = 0;
@@ -21,24 +24,38 @@ void spinner() {
   }
 }
 
-void printLocalTime() {
-  struct tm timeinfo;
-  if (!getLocalTime(&timeinfo)) {
-    LCD.setCursor(0, 1);
-    LCD.println("Connection Err");
-    return;
+void printCountdown() {
+  unsigned long currentTime = millis();
+  unsigned long elapsed = currentTime - startTime;
+
+  if (elapsed < countdownDuration) {
+    unsigned long remaining = countdownDuration - elapsed;
+    int minutes = remaining / 60000;
+    int seconds = (remaining % 60000) / 1000;
+
+    LCD.setCursor(0, 0);
+    LCD.print("Time left: ");
+    LCD.print(minutes);
+    LCD.print("m ");
+    LCD.print(seconds);
+    LCD.print("s  ");
+
+    digitalWrite(LedPin, HIGH);
+  } else {
+   LCD.setCursor(0, 0);
+LCD.print("Time's up!       ");
+digitalWrite(LedPin, LOW);
+digitalWrite(BuzzerPin, HIGH); // Bật buzzer
+delay(1000);                   // Phát trong 1 giây
+digitalWrite(BuzzerPin, LOW);  // Tắt buzzer
+
   }
-
-  LCD.setCursor(8, 0);
-  LCD.println(&timeinfo, "%H:%M:%S");
-
-  LCD.setCursor(0, 1);
-  LCD.println(&timeinfo, "%d/%m/%Y   %Z");
 }
 
 void setup() {
   Serial.begin(115200);
-
+  pinMode(LedPin, OUTPUT);
+  pinMode(BuzzerPin, OUTPUT);
   LCD.init();
   LCD.backlight();
   LCD.setCursor(0, 0);
@@ -61,12 +78,13 @@ void setup() {
   LCD.setCursor(0, 0);
   LCD.println("Online");
   LCD.setCursor(0, 1);
-  LCD.println("Updating time...");
+  LCD.println("Starting timer...");
 
   configTime(UTC_OFFSET, UTC_OFFSET_DST, NTP_SERVER);
+  startTime = millis(); // bắt đầu đếm thời gian
 }
 
 void loop() {
-  printLocalTime();
-  delay(250);
+  printCountdown();
+  delay(1000);
 }
